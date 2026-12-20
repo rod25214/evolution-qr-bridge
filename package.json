@@ -1,0 +1,20 @@
+{
+  "name": "evolution-qr-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ponte entre a Evolution API e o Supabase: recebe o QR code do WhatsApp, salva no Supabase e expõe para o seu site.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  }
+}

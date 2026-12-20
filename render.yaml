@@ -1,0 +1,29 @@
+# Blueprint do Render: crie o serviço com um clique (New > Blueprint).
+# As variáveis com "sync: false" são pedidas na hora do deploy.
+services:
+  - type: web
+    name: evolution-qr-bridge
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: EVOLUTION_API_URL
+        sync: false
+      - key: EVOLUTION_API_KEY
+        sync: false
+      - key: EVOLUTION_INSTANCE
+        value: whatsapp
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ADMIN_KEY
+        sync: false
+      - key: WEBHOOK_SECRET
+        sync: false

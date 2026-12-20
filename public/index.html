@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Painel Evolution API</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="login" class="overlay hidden">
+    <form id="login-form" class="login-card">
+      <h1>Painel Evolution API</h1>
+      <p class="muted">Informe a chave de administração (ADMIN_KEY) configurada no Render.</p>
+      <label>ADMIN_KEY
+        <input id="login-key" type="password" placeholder="sua chave de admin" autocomplete="off" required />
+      </label>
+      <button type="submit" class="primary">Entrar</button>
+      <p id="login-error" class="error-text"></p>
+    </form>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">EQ</span>
+      <div>
+        <strong>Painel Evolution API</strong>
+        <small id="top-instance">instância: —</small>
+      </div>
+    </div>
+    <div class="top-status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">verificando...</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-refresh-status" class="ghost">Atualizar</button>
+      <button id="btn-sair" class="ghost">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="tabs">
+      <button data-tab="conexao" class="active">Conexão e QR</button>
+      <button data-tab="mensagens">Texto e mídia</button>
+      <button data-tab="interativos">Botões e lista</button>
+      <button data-tab="extras">Extras</button>
+      <button data-tab="grupos">Grupos</button>
+      <button data-tab="chat">Chat e perfil</button>
+      <button data-tab="instancia">Instância e webhook</button>
+    </nav>
+
+    <main class="content">
+      <!-- ================= CONEXÃO ================= -->
+      <section class="panel active" data-panel="conexao">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Conexão do WhatsApp</h2>
+            <p class="muted">Status da instância na Evolution API e do QR salvo no Supabase.</p>
+            <dl class="kv">
+              <dt>Instância</dt><dd id="conn-instance">—</dd>
+              <dt>Estado (Evolution)</dt><dd id="conn-state">—</dd>
+              <dt>Status salvo</dt><dd id="conn-db-state">—</dd>
+              <dt>Webhook</dt><dd id="conn-webhook" class="mono small-text">—</dd>
+              <dt>QR atualizado</dt><dd id="conn-qr-updated">—</dd>
+            </dl>
+            <div class="row wrap">
+              <button id="btn-connect" class="primary">Conectar / gerar QR</button>
+              <button id="btn-webhook-setup" class="ghost">Recriar webhook</button>
+              <button data-action-btn="restart" data-confirm="Reiniciar a instância?" class="ghost">Reiniciar instância</button>
+              <button data-action-btn="logout" data-confirm="Desconectar o WhatsApp desta instância?" class="danger">Desconectar</button>
+            </div>
+          </div>
+
+          <div class="card center">
+            <h2>QR code</h2>
+            <div class="qr-wrap">
+              <img id="qr-img" alt="QR code do WhatsApp" class="hidden" />
+              <p id="qr-empty" class="muted">Nenhum QR disponível ainda. Clique em "Conectar / gerar QR".</p>
+            </div>
+            <p id="qr-pairing" class="muted"></p>
+            <p class="muted small-text">Atualiza sozinho a cada 4 segundos enquanto esta aba está aberta.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= MENSAGENS ================= -->
+      <section class="panel" data-panel="mensagens">
+        <div class="card num-card">
+          <label>Número do destinatário (DDI + DDD + número)
+            <input class="num-field" type="tel" inputmode="numeric" placeholder="5511999999999" />
+          </label>
+        </div>
+
+        <div class="grid-cards">
+          <form class="card form" data-form="sendText">
+            <h2>Mensagem de texto</h2>
+            <label>Texto
+              <textarea name="text" rows="3" required placeholder="Olá! Tudo bem?"></textarea>
+            </label>
+            <div class="row wrap">
+              <label class="check"><input type="checkbox" name="linkPreview" checked /> Prévia de link</label>
+              <label>Delay (ms) <input name="delay" type="number" min="0" placeholder="0" /></label>
+            </div>
+            <button class="primary">Enviar texto</button>
+          </form>
+
+          <form class="card form" data-form="sendMedia">
+            <h2>Mídia</h2>
+            <label>Tipo
+              <select name="mediatype">
+                <option value="image">Imagem</option>
+                <option value="video">Vídeo</option>
+                <option value="document">Documento</option>
+                <option value="audio">Áudio (arquivo)</option>
+              </select>
+            </label>
+            <label>Arquivo (opcional; tem prioridade sobre a URL)
+              <input type="file" name="file" data-file />
+            </label>
+            <label>URL da mídia
+              <input name="url" type="url" placeholder="https://..." />
+            </label>
+            <label>Legenda <input name="caption" /></label>
+            <label>Nome do arquivo (documento) <input name="fileName" placeholder="arquivo.pdf" /></label>
+            <button class="primary">Enviar mídia</button>
+          </form>
+
+          <form class="card form" data-form="sendAudio">
+            <h2>Áudio (nota de voz)</h2>
+            <label>Arquivo de áudio <input type="file" name="file" data-file accept="audio/*" /></label>
+            <label>URL do áudio <input name="url" type="url" placeholder="https://.../audio.mp3" /></label>
+            <button class="primary">Enviar áudio</button>
+          </form>
+
+          <form class="card form" data-form="sendSticker">
+            <h2>Figurinha (sticker)</h2>
+            <label>Imagem (PNG/WebP) <input type="file" name="file" data-file accept="image/*" /></label>
+            <label>URL <input name="url" type="url" placeholder="https://.../figurinha.webp" /></label>
+            <button class="primary">Enviar sticker</button>
+          </form>
+
+          <form class="card form" data-form="sendPtv">
+            <h2>Vídeo redondo (PTV)</h2>
+            <label>Arquivo de vídeo <input type="file" name="file" data-file accept="video/*" /></label>
+            <label>URL <input name="url" type="url" placeholder="https://.../video.mp4" /></label>
+            <button class="primary">Enviar PTV</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= INTERATIVOS ================= -->
+      <section class="panel" data-panel="interativos">
+        <div class="card num-card">
+          <label>Número do destinatário (DDI + DDD + número)
+            <input class="num-field" type="tel" inputmode="numeric" placeholder="5511999999999" />
+          </label>
+        </div>
+
+        <div class="grid-cards">
+          <form class="card form" data-form="sendButtons">
+            <h2>Botões interativos</h2>
+            <label>Título <input name="title" placeholder="Escolha uma opção" /></label>
+            <label>Descrição <input name="description" placeholder="Selecione abaixo" /></label>
+            <label>Rodapé <input name="footer" placeholder="Rodapé da mensagem" /></label>
+            <div id="buttons-list" class="dyn-list"></div>
+            <button type="button" id="add-button" class="ghost">+ Adicionar botão</button>
+            <button class="primary">Enviar botões</button>
+          </form>
+
+          <form class="card form" data-form="sendList">
+            <h2>Lista interativa</h2>
+            <label>Título <input name="title" required placeholder="Menu de opções" /></label>
+            <label>Descrição <input name="description" placeholder="Descrição da lista" /></label>
+            <label>Texto do botão <input name="buttonText" required placeholder="Ver opções" /></label>
+            <label>Rodapé <input name="footerText" placeholder="Rodapé da lista" /></label>
+            <div id="sections-list" class="dyn-list"></div>
+            <button type="button" id="add-section" class="ghost">+ Adicionar seção</button>
+            <button class="primary">Enviar lista</button>
+          </form>
+
+          <form class="card form" data-form="sendPoll">
+            <h2>Enquete</h2>
+            <label>Pergunta <input name="name" required placeholder="Qual o melhor horário?" /></label>
+            <label>Opções (uma por linha, 2 a 10)
+              <textarea name="values" rows="4" required placeholder="Manhã&#10;Tarde&#10;Noite"></textarea>
+            </label>
+            <label>Escolhas permitidas <input name="selectableCount" type="number" min="0" max="10" value="1" /></label>
+            <button class="primary">Enviar enquete</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= EXTRAS ================= -->
+      <section class="panel" data-panel="extras">
+        <div class="card num-card">
+          <label>Número do destinatário (DDI + DDD + número)
+            <input class="num-field" type="tel" inputmode="numeric" placeholder="5511999999999" />
+          </label>
+        </div>
+
+        <div class="grid-cards">
+          <form class="card form" data-form="sendLocation">
+            <h2>Localização</h2>
+            <label>Latitude <input name="latitude" required placeholder="-23.5505" /></label>
+            <label>Longitude <input name="longitude" required placeholder="-46.6333" /></label>
+            <label>Nome <input name="name" required placeholder="Meu local" /></label>
+            <label>Endereço <input name="address" required placeholder="Rua, número, cidade" /></label>
+            <button class="primary">Enviar localização</button>
+          </form>
+
+          <form class="card form" data-form="sendContact">
+            <h2>Contato (vCard)</h2>
+            <label>Nome completo <input name="fullName" required placeholder="Maria Silva" /></label>
+            <label>Telefone <input name="phoneNumber" required placeholder="5511999999999" /></label>
+            <label>Organização (opcional) <input name="organization" /></label>
+            <button class="primary">Enviar contato</button>
+          </form>
+
+          <form class="card form" data-form="sendReaction">
+            <h2>Reação em mensagem</h2>
+            <label>Conversa (remoteJid ou número)
+              <input name="remoteJid" required placeholder="5511999999999" />
+            </label>
+            <label>ID da mensagem <input name="id" required placeholder="BAE5F..." /></label>
+            <label class="check"><input type="checkbox" name="fromMe" /> A mensagem é minha (fromMe)</label>
+            <label>Emoji <input name="reaction" required maxlength="8" placeholder="👍" /></label>
+            <button class="primary">Enviar reação</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= GRUPOS ================= -->
+      <section class="panel" data-panel="grupos">
+        <div class="card">
+          <h2>Grupos</h2>
+          <p class="muted">Clique em "Buscar grupos" para preencher a lista de grupos nos campos abaixo.</p>
+          <button id="btn-groups-fetch" class="primary">Buscar grupos</button>
+          <datalist id="grupos"></datalist>
+        </div>
+
+        <div class="grid-cards">
+          <form class="card form" data-form="groupCreate">
+            <h2>Criar grupo</h2>
+            <label>Assunto <input name="subject" required placeholder="Meu grupo" /></label>
+            <label>Participantes (um número por linha, com DDI)
+              <textarea name="participants" rows="3" required placeholder="5511999999999"></textarea>
+            </label>
+            <label>Descrição (opcional) <input name="description" /></label>
+            <button class="primary">Criar grupo</button>
+          </form>
+
+          <form class="card form" data-form="groupInfo">
+            <h2>Informações do grupo</h2>
+            <label>groupJid <input name="groupJid" class="group-jid" list="grupos" required placeholder="5511...@g.us" /></label>
+            <button class="primary">Buscar informações</button>
+          </form>
+
+          <form class="card form" data-form="groupParticipants">
+            <h2>Participantes do grupo</h2>
+            <label>groupJid <input name="groupJid" class="group-jid" list="grupos" required placeholder="5511...@g.us" /></label>
+            <button class="primary">Listar participantes</button>
+          </form>
+
+          <form class="card form" data-form="groupInviteCode">
+            <h2>Código de convite</h2>
+            <label>groupJid <input name="groupJid" class="group-jid" list="grupos" required placeholder="5511...@g.us" /></label>
+            <button class="primary">Pegar código de convite</button>
+          </form>
+
+          <form class="card form" data-form="groupUpdateParticipants">
+            <h2>Atualizar participantes</h2>
+            <label>groupJid <input name="groupJid" class="group-jid" list="grupos" required placeholder="5511...@g.us" /></label>
+            <label>Ação
+              <select name="action">
+                <option value="add">Adicionar</option>
+                <option value="remove">Remover</option>
+                <option value="promote">Promover a admin</option>
+                <option value="demote">Remover admin</option>
+              </select>
+            </label>
+            <label>Participantes (um número por linha)
+              <textarea name="participants" rows="3" required placeholder="5511999999999"></textarea>
+            </label>
+            <button class="primary">Atualizar participantes</button>
+          </form>
+
+          <form class="card form" data-form="groupUpdateSubject">
+            <h2>Alterar assunto do grupo</h2>
+            <label>groupJid <input name="groupJid" class="group-jid" list="grupos" required placeholder="5511...@g.us" /></label>
+            <label>Novo assunto <input name="subject" required /></label>
+            <button class="primary">Alterar assunto</button>
+          </form>
+
+          <form class="card form" data-form="groupUpdateDescription">
+            <h2>Alterar descrição do grupo</h2>
+            <label>groupJid <input name="groupJid" class="group-jid" list="grupos" required placeholder="5511...@g.us" /></label>
+            <label>Nova descrição <input name="description" required /></label>
+            <button class="primary">Alterar descrição</button>
+          </form>
+
+          <form class="card form" data-form="groupLeave">
+            <h2>Sair do grupo</h2>
+            <label>groupJid <input name="groupJid" class="group-jid" list="grupos" required placeholder="5511...@g.us" /></label>
+            <button class="primary">Sair do grupo</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= CHAT E PERFIL ================= -->
+      <section class="panel" data-panel="chat">
+        <div class="card num-card">
+          <label>Número do destinatário (DDI + DDD + número)
+            <input class="num-field" type="tel" inputmode="numeric" placeholder="5511999999999" />
+          </label>
+        </div>
+
+        <div class="grid-cards">
+          <form class="card form" data-form="checkNumbers">
+            <h2>Verificar números no WhatsApp</h2>
+            <label>Números (um por linha, com DDI)
+              <textarea name="numbers" rows="3" required placeholder="5511999999999"></textarea>
+            </label>
+            <button class="primary">Verificar números</button>
+          </form>
+
+          <form class="card form" data-form="sendPresence">
+            <h2>Presença (digitando...)</h2>
+            <label>Presença
+              <select name="presence">
+                <option value="composing">Digitando (composing)</option>
+                <option value="recording">Gravando áudio (recording)</option>
+                <option value="paused">Pausado (paused)</option>
+                <option value="available">Disponível (available)</option>
+                <option value="unavailable">Indisponível (unavailable)</option>
+              </select>
+            </label>
+            <label>Duration (ms) <input name="delay" type="number" min="0" value="5000" /></label>
+            <button class="primary">Enviar presença</button>
+          </form>
+
+          <form class="card form" data-form="markAsRead">
+            <h2>Marcar mensagem como lida</h2>
+            <label>Conversa (remoteJid ou número)
+              <input name="remoteJid" required placeholder="5511999999999" />
+            </label>
+            <label>ID da mensagem <input name="id" required placeholder="BAE5F..." /></label>
+            <label class="check"><input type="checkbox" name="fromMe" /> A mensagem é minha (fromMe)</label>
+            <button class="primary">Marcar como lida</button>
+          </form>
+
+          <form class="card form" data-form="blockUser">
+            <h2>Bloquear / desbloquear</h2>
+            <label>Ação
+              <select name="status">
+                <option value="block">Bloquear</option>
+                <option value="unblock">Desbloquear</option>
+              </select>
+            </label>
+            <button class="primary">Aplicar</button>
+          </form>
+
+          <form class="card form" data-form="fetchProfile">
+            <h2>Perfil do destinatário</h2>
+            <p class="muted">Usa o "Número do destinatário" no topo desta aba.</p>
+            <button class="primary">Buscar perfil</button>
+          </form>
+
+          <form class="card form" data-form="profilePicture">
+            <h2>Foto de perfil do destinatário</h2>
+            <p class="muted">Usa o "Número do destinatário" no topo desta aba.</p>
+            <button class="primary">Buscar foto</button>
+          </form>
+
+          <form class="card form" data-form="updateProfileName">
+            <h2>Alterar nome do meu perfil</h2>
+            <label>Nome <input name="name" required /></label>
+            <button class="primary">Alterar nome</button>
+          </form>
+
+          <form class="card form" data-form="updateProfileStatus">
+            <h2>Alterar meu recado (status)</h2>
+            <label>Recado <input name="status" required placeholder="Disponível" /></label>
+            <button class="primary">Alterar recado</button>
+          </form>
+
+          <div class="card form">
+            <h2>Consultas rápidas</h2>
+            <div class="row wrap">
+              <button data-action-btn="findContacts" class="ghost">Buscar contatos</button>
+              <button data-action-btn="findChats" class="ghost">Buscar conversas</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= INSTÂNCIA E WEBHOOK ================= -->
+      <section class="panel" data-panel="instancia">
+        <div class="card">
+          <h2>Instância e webhook</h2>
+          <p class="muted">Consultas diretas na Evolution API usando a instância configurada.</p>
+          <div class="row wrap">
+            <button data-action-btn="fetchInstances" class="ghost">Listar instâncias</button>
+            <button data-action-btn="connectionState" class="ghost">Estado da conexão</button>
+            <button data-action-btn="findWebhook" class="ghost">Ver webhook</button>
+            <button id="btn-webhook-setup-2" class="ghost">Recriar webhook</button>
+            <button data-action-btn="restart" data-confirm="Reiniciar a instância?" class="ghost">Reiniciar</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <section id="console" class="console">
+    <div class="console-head">
+      <span>Resultado: <strong id="console-title">—</strong></span>
+      <div>
+        <button id="console-clear" class="ghost small">Limpar</button>
+        <button id="console-toggle" class="ghost small">Minimizar</button>
+      </div>
+    </div>
+    <pre id="console-body">Nenhuma chamada ainda. Os resultados aparecem aqui.</pre>
+  </section>
+
+  <script src="/app.js"></script>
+</body>
+</html>
