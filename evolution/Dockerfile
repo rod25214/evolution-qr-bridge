@@ -14,9 +14,8 @@ COPY evolution/buttons.patch /tmp/buttons.patch
 RUN patch -p1 < /tmp/buttons.patch
 
 RUN cp .env.example .env
-RUN chmod +x ./Docker/scripts/* && ./Docker/scripts/generate_database.sh
-
 RUN npm ci --silent
+RUN chmod +x ./Docker/scripts/* && ./Docker/scripts/generate_database.sh
 RUN npm run build
 
 FROM node:24-alpine AS final
