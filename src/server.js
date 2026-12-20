@@ -309,7 +309,9 @@ app.post('/webhook', async (req, res) => {
         console.log(`[webhook] CONNECTION_UPDATE instance=${instance} status=${state}`);
       }
     } else {
-      console.log(`[webhook] evento ignorado: ${event || '(vazio)'}`);
+      const ids = body.data?.keyIds ?? (body.data?.key?.id ? [body.data.key.id] : []);
+      const st = body.data?.status ?? '';
+      console.log(`[webhook] ${event || '(vazio)'} instance=${instance} status=${st} ids=${ids.join(',')}`);
     }
   } catch (err) {
     console.error(`[webhook] erro ao processar ${event}:`, err.message);
