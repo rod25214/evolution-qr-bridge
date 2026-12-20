@@ -237,9 +237,10 @@ function readButtons(form) {
     return b;
   });
 
-  // Regras da Evolution API 2.3.8 (o WhatsApp não aceita misturar tipos).
+  // Regras da Evolution API (o WhatsApp não aceita misturar tipos).
   const hasReply = list.some((b) => b.type === 'reply');
   const hasPix = list.some((b) => b.type === 'pix');
+  const ctaCount = list.filter((b) => ['url', 'call', 'copy'].includes(b.type)).length;
   if (hasReply) {
     if (list.length > 3) {
       throw new Error('Use no máximo 3 botões de resposta (reply).');
@@ -252,6 +253,9 @@ function readButtons(form) {
   }
   if (hasPix && list.length > 1) {
     throw new Error('O botão PIX precisa ser o único botão da mensagem.');
+  }
+  if (ctaCount > 2) {
+    throw new Error('Use no máximo 2 botões de link, ligar ou copiar.');
   }
   return list;
 }
