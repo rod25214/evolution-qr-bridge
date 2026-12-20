@@ -178,7 +178,7 @@ app.get('/api', (req, res) => {
 });
 
 app.get('/health', (req, res) => {
-  res.json({ ok: true, time: new Date().toISOString() });
+  res.json({ ok: true, rev: '91491cd-debug', time: new Date().toISOString() });
 });
 
 // QR atual salvo no Supabase (para o seu outro site).
