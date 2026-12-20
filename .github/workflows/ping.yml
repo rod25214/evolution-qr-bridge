@@ -13,4 +13,4 @@ jobs:
       - name: Ping Evolution QR Bridge e Evolution API
         run: |
           curl -sS -m 60 -o /dev/null -w "bridge /health: %{http_code}\n" https://evolution-qr-bridge.onrender.com/health || true
-          curl -sS -m 60 -o /dev/null -w "evolution: %{http_code}\n" https://evolution-api-yo84.onrender.com/ || true
+          curl -sS -m 60 -o /dev/null -w "evolution: %{http_code}\n" https://evolution-api-botoes.onrender.com/ || true

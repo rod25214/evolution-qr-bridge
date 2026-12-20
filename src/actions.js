@@ -45,7 +45,7 @@ export const ACTIONS = {
   // Instância e webhook
   fetchInstances: { method: 'GET', paths: ['/instance/fetchInstances'] },
   connectionState: { method: 'GET', paths: ['/instance/connectionState/:instance'] },
-  restart: { method: 'PUT', paths: ['/instance/restart/:instance'] },
+  restart: { method: 'POST', paths: ['/instance/restart/:instance'] },
   logout: { method: 'DELETE', paths: ['/instance/logout/:instance'] },
   findWebhook: { method: 'GET', paths: ['/webhook/find/:instance'] },
 };

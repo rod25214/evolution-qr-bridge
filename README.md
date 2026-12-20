@@ -49,10 +49,9 @@ A tabela `whatsapp_qr` fica com leitura pública (chave `anon`) e escrita só pe
 
 ## Passo 2 — Evolution API
 
-Você precisa de uma Evolution API rodando. Opções:
+A pasta `evolution/` tem um `Dockerfile` que sobe a Evolution API 2.3.8 (última versão sem licença) com uma correção: botões e listas são enviados no formato novo que o WhatsApp aceita (o formato antigo com `viewOnceMessage` é descartado). A correção é o `evolution/buttons.patch`, um backport da 2.4 (a 2.4 exige licença paga e bloqueia a API sem ela).
 
-- Hospedar você mesmo com o `docker-compose` do repositório <https://github.com/evolution-foundation/evolution-api> (precisa de Postgres e um volume para não perder a sessão).
-- Usar um serviço que já hospeda a Evolution API.
+Para hospedar no Render: crie um Web Service do tipo Docker apontando para este repositório, com Dockerfile `evolution/Dockerfile` e contexto `.`. Use as mesmas variáveis da Evolution (banco Postgres, `AUTHENTICATION_API_KEY`, `SERVER_URL`).
 
 Copie a URL (`EVOLUTION_API_URL`) e a API key global (`EVOLUTION_API_KEY`, a variável `AUTHENTICATION_API_KEY` da Evolution).
 
