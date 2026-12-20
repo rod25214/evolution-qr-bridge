@@ -208,7 +208,7 @@ function refreshButtonRow(row) {
 }
 
 function readButtons(form) {
-  return $$('.button-row', form).map((row) => {
+  const list = $$('.button-row', form).map((row) => {
     const g = (field) => String(row.querySelector(`[data-field="${field}"]`)?.value ?? '').trim();
     const type = g('type');
     const displayText = g('displayText');
@@ -236,6 +236,24 @@ function readButtons(form) {
     }
     return b;
   });
+
+  // Regras da Evolution API 2.3.8 (o WhatsApp não aceita misturar tipos).
+  const hasReply = list.some((b) => b.type === 'reply');
+  const hasPix = list.some((b) => b.type === 'pix');
+  if (hasReply) {
+    if (list.length > 3) {
+      throw new Error('Use no máximo 3 botões de resposta (reply).');
+    }
+    if (list.some((b) => b.type !== 'reply')) {
+      throw new Error(
+        'Botões de resposta (reply) não podem ser misturados com link, ligar, copiar ou PIX. Deixe todos como reply ou mude todos para o outro tipo.',
+      );
+    }
+  }
+  if (hasPix && list.length > 1) {
+    throw new Error('O botão PIX precisa ser o único botão da mensagem.');
+  }
+  return list;
 }
 
 function readSections(form) {

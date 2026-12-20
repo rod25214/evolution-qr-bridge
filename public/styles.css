@@ -345,3 +345,5 @@ label.check {
   .console { height: 160px; }
   .qr-wrap img { width: 220px; height: 220px; }
 }
+
+.hint { color: var(--muted); margin: 4px 0 10px; line-height: 1.4; }
