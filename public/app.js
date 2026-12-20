@@ -200,6 +200,29 @@ function sectionTemplate() {
   </div>`;
 }
 
+function cardTemplate() {
+  return `<div class="dyn-block card-row">
+    <div class="row">
+      <strong>Cartão</strong>
+      <button type="button" class="ghost remove-row" title="Remover cartão">×</button>
+    </div>
+    <label>Foto do cartão (arquivo)
+      <input type="file" data-card-file accept="image/*" />
+    </label>
+    <label>Foto do cartão (URL)
+      <input data-field="imageUrl" placeholder="https://... (opcional)" />
+    </label>
+    <label>Texto do cartão
+      <textarea data-field="body" rows="2" placeholder="Título e descrição do cartão"></textarea>
+    </label>
+    <label>Rodapé do cartão
+      <input data-field="footer" placeholder="opcional" />
+    </label>
+    <div class="buttons-list">${buttonRowTemplate()}</div>
+    <button type="button" class="ghost small add-card-button">+ Adicionar botão</button>
+  </div>`;
+}
+
 function refreshButtonRow(row) {
   const type = row.querySelector('[data-field="type"]')?.value || 'reply';
   $$('[data-show]', row).forEach((el) => {
@@ -207,8 +230,8 @@ function refreshButtonRow(row) {
   });
 }
 
-function readButtons(form) {
-  const list = $$('.button-row', form).map((row) => {
+function readButtons(container, opts = {}) {
+  const list = $$('.button-row', container).map((row) => {
     const g = (field) => String(row.querySelector(`[data-field="${field}"]`)?.value ?? '').trim();
     const type = g('type');
     const displayText = g('displayText');
@@ -236,6 +259,17 @@ function readButtons(form) {
     }
     return b;
   });
+
+  // Cartões de carrossel: até 3 botões, sem PIX.
+  if (opts.carousel) {
+    if (list.some((b) => b.type === 'pix')) {
+      throw new Error('Cartão de carrossel não aceita botão PIX.');
+    }
+    if (list.length > 3) {
+      throw new Error('Cada cartão aceita até 3 botões.');
+    }
+    return list;
+  }
 
   // Regras da Evolution API (o WhatsApp não aceita misturar tipos).
   const hasReply = list.some((b) => b.type === 'reply');
@@ -282,6 +316,44 @@ function readSections(form) {
   return sections;
 }
 
+// Foto opcional: usa o arquivo (vira base64) ou a URL do campo indicado.
+async function optionalImage(form, urlField) {
+  const fileEl = form.querySelector('input[type="file"]');
+  if (fileEl && fileEl.files && fileEl.files[0]) {
+    const dataUrl = await readAsDataURL(fileEl.files[0]);
+    return dataUrl.slice(dataUrl.indexOf(',') + 1);
+  }
+  return txt(form, urlField);
+}
+
+async function readCards(form) {
+  const cards = $$('.card-row', form);
+  if (!cards.length) throw new Error('Adicione ao menos um cartão.');
+  if (cards.length > 10) throw new Error('Use no máximo 10 cartões.');
+
+  const out = [];
+  for (const card of cards) {
+    const body = String(card.querySelector('[data-field="body"]')?.value ?? '').trim();
+    if (!body) throw new Error('Escreva o texto de todos os cartões.');
+    const buttons = readButtons(card, { carousel: true });
+    if (!buttons.length) throw new Error('Cada cartão precisa de ao menos um botão.');
+
+    const item = { body, buttons };
+    const footer = String(card.querySelector('[data-field="footer"]')?.value ?? '').trim();
+    if (footer) item.footer = footer;
+
+    const fileEl = card.querySelector('[data-card-file]');
+    let image = String(card.querySelector('[data-field="imageUrl"]')?.value ?? '').trim();
+    if (fileEl && fileEl.files && fileEl.files[0]) {
+      const dataUrl = await readAsDataURL(fileEl.files[0]);
+      image = dataUrl.slice(dataUrl.indexOf(',') + 1);
+    }
+    if (image) item.imageUrl = image;
+    out.push(item);
+  }
+  return out;
+}
+
 const builders = {
   /* ----- mensagens ----- */
   sendText: (f) => {
@@ -320,7 +392,7 @@ const builders = {
   },
 
   /* ----- interativos ----- */
-  sendButtons: (f) => {
+  sendButtons: async (f) => {
     const buttons = readButtons(f);
     if (!buttons.length) throw new Error('Adicione ao menos um botão.');
     const out = { number: destNumber(f), title: txt(f, 'title') || 'Escolha uma opção', buttons };
@@ -328,6 +400,8 @@ const builders = {
     if (description) out.description = description;
     const footer = txt(f, 'footer');
     if (footer) out.footer = footer;
+    const image = await optionalImage(f, 'imageUrl');
+    if (image) out.thumbnailUrl = image;
     return out;
   },
 
@@ -340,6 +414,12 @@ const builders = {
     const description = txt(f, 'description');
     if (description) out.description = description;
     return out;
+  },
+
+  sendCarousel: async (f) => {
+    const body = requireText(txt(f, 'body'), 'Escreva o texto do carrossel.');
+    const cards = await readCards(f);
+    return { number: destNumber(f), body, cards };
   },
 
   sendPoll: (f) => {
@@ -620,6 +700,27 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  const addCard = e.target.closest('#add-card');
+  if (addCard) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = cardTemplate();
+    const card = wrap.firstElementChild;
+    $('#cards-list').appendChild(card);
+    refreshButtonRow(card.querySelector('.button-row'));
+    return;
+  }
+
+  const addCardButton = e.target.closest('.add-card-button');
+  if (addCardButton) {
+    const card = addCardButton.closest('.card-row');
+    const wrap = document.createElement('div');
+    wrap.innerHTML = buttonRowTemplate();
+    const row = wrap.firstElementChild;
+    card.querySelector('.buttons-list').appendChild(row);
+    refreshButtonRow(row);
+    return;
+  }
+
   const addRow = e.target.closest('.add-row');
   if (addRow) {
     const sec = addRow.closest('.section-row');
@@ -631,7 +732,7 @@ document.addEventListener('click', async (e) => {
 
   const remove = e.target.closest('.remove-row');
   if (remove) {
-    const row = remove.closest('.dyn-row, .section-row');
+    const row = remove.closest('.dyn-row, .section-row, .card-row');
     if (row) row.remove();
     return;
   }
@@ -690,6 +791,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const sw = document.createElement('div');
   sw.innerHTML = sectionTemplate();
   $('#sections-list').appendChild(sw.firstElementChild);
+
+  const cw = document.createElement('div');
+  cw.innerHTML = cardTemplate();
+  const c1 = cw.firstElementChild;
+  $('#cards-list').appendChild(c1);
+  refreshButtonRow(c1.querySelector('.button-row'));
 
   $('#login-form').addEventListener('submit', onLoginSubmit);
   $('#btn-sair').addEventListener('click', () => {

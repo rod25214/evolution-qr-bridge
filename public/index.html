@@ -158,6 +158,12 @@
         <div class="grid-cards">
           <form class="card form" data-form="sendButtons">
             <h2>Botões interativos</h2>
+            <label>Foto no topo (arquivo, opcional)
+              <input type="file" name="file" data-file accept="image/*" />
+            </label>
+            <label>Foto no topo (URL, opcional)
+              <input name="imageUrl" type="url" placeholder="https://..." />
+            </label>
             <label>Título <input name="title" placeholder="Escolha uma opção" /></label>
             <label>Descrição <input name="description" placeholder="Selecione abaixo" /></label>
             <label>Rodapé <input name="footer" placeholder="Rodapé da mensagem" /></label>
@@ -176,6 +182,17 @@
             <div id="sections-list" class="dyn-list"></div>
             <button type="button" id="add-section" class="ghost">+ Adicionar seção</button>
             <button class="primary">Enviar lista</button>
+          </form>
+
+          <form class="card form" data-form="sendCarousel">
+            <h2>Carrossel</h2>
+            <p class="hint small-text">Até 10 cartões. Cada cartão tem foto (arquivo ou URL), texto e até 3 botões. PIX não vale no carrossel.</p>
+            <label>Texto do carrossel
+              <textarea name="body" rows="2" required placeholder="Veja nossas opções"></textarea>
+            </label>
+            <div id="cards-list" class="dyn-list"></div>
+            <button type="button" id="add-card" class="ghost">+ Adicionar cartão</button>
+            <button class="primary">Enviar carrossel</button>
           </form>
 
           <form class="card form" data-form="sendPoll">

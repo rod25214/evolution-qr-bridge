@@ -18,6 +18,7 @@ export const ACTIONS = {
   // Interativos
   sendButtons: { method: 'POST', paths: ['/message/sendButtons/:instance'] },
   sendList: { method: 'POST', paths: ['/message/sendList/:instance'] },
+  sendCarousel: { method: 'POST', paths: ['/message/sendCarousel/:instance'] },
 
   // Grupos
   groupCreate: { method: 'POST', paths: ['/group/create/:instance'] },

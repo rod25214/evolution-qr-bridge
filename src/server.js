@@ -21,7 +21,8 @@ import { getQr, saveQr, saveStatus } from './store.js';
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '5mb' }));
+// Limite alto porque fotos vão em base64 (botões e cartões de carrossel).
+app.use(express.json({ limit: '20mb' }));
 
 // CORS aberto: o seu outro site lê o QR por GET /qr ou GET /qr/image.
 app.use((req, res, next) => {

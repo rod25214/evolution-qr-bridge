@@ -14,7 +14,7 @@ O painel tem abas para testar:
 
 - **Conexão e QR**: status, QR ao vivo, conectar, reiniciar, desconectar.
 - **Texto e mídia**: texto, imagem, vídeo, documento, áudio, sticker, vídeo redondo (PTV).
-- **Botões e lista**: botões (resposta, link, ligar, copiar, PIX), lista interativa, enquete.
+- **Botões e lista**: botões (resposta, link, ligar, copiar, PIX) com foto no topo, lista interativa, carrossel, enquete.
 - **Extras**: localização, contato (vCard), reação em mensagem.
 - **Grupos**: criar, listar, informações, participantes, convite, assunto, descrição, sair.
 - **Chat e perfil**: verificar números, presença (digitando...), marcar como lida, bloquear, perfil, foto, nome, recado, contatos, conversas.
@@ -49,7 +49,7 @@ A tabela `whatsapp_qr` fica com leitura pública (chave `anon`) e escrita só pe
 
 ## Passo 2 — Evolution API
 
-A pasta `evolution/` tem um `Dockerfile` que sobe a Evolution API 2.3.8 (última versão sem licença) com uma correção: botões e listas são enviados no formato novo que o WhatsApp aceita (o formato antigo com `viewOnceMessage` é descartado). A correção é o `evolution/buttons.patch`, um backport da 2.4 (a 2.4 exige licença paga e bloqueia a API sem ela).
+A pasta `evolution/` tem um `Dockerfile` que sobe a Evolution API 2.3.8 (última versão sem licença) com uma correção: botões, listas e carrossel são enviados no formato novo que o WhatsApp aceita (o formato antigo com `viewOnceMessage` é descartado). A correção é o `evolution/buttons.patch`, um backport da 2.4 (a 2.4 exige licença paga e bloqueia a API sem ela). O carrossel usa a rota `POST /message/sendCarousel/:instance`.
 
 Para hospedar no Render: crie um Web Service do tipo Docker apontando para este repositório, com Dockerfile `evolution/Dockerfile` e contexto `.`. Use as mesmas variáveis da Evolution (banco Postgres, `AUTHENTICATION_API_KEY`, `SERVER_URL`).
 

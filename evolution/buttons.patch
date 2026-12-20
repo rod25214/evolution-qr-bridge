@@ -1,8 +1,23 @@
 diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-index 60e857f..fd4872e 100644
+index 60e857f..07035e5 100644
 --- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
 +++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
-@@ -2136,6 +2136,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -33,12 +33,14 @@ import { InstanceDto, SetPresenceDto } from '@api/dto/instance.dto';
+ import { HandleLabelDto, LabelDto } from '@api/dto/label.dto';
+ import {
+   Button,
++  CarouselCard,
+   ContactMessage,
+   KeyType,
+   MediaMessage,
+   Options,
+   SendAudioDto,
+   SendButtonsDto,
++  SendCarouselDto,
+   SendContactDto,
+   SendListDto,
+   SendLocationDto,
+@@ -2136,6 +2138,7 @@ export class BaileysStartupService extends ChannelStartupService {
      messageId?: string,
      ephemeralExpiration?: number,
      contextInfo?: any,
@@ -10,7 +25,7 @@ index 60e857f..fd4872e 100644
      // participants?: GroupParticipant[],
    ) {
      sender = sender.toLowerCase();
-@@ -2155,14 +2156,17 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -2155,14 +2158,17 @@ export class BaileysStartupService extends ChannelStartupService {
      // NOTE: NÃO DEVEMOS GERAR O messageId AQUI, SOMENTE SE VIER INFORMADO POR PARAMETRO. A GERAÇÃO ANTERIOR IMPEDE O WZAP DE IDENTIFICAR A SOURCE.
      if (messageId) option.messageId = messageId;
  
@@ -30,7 +45,7 @@ index 60e857f..fd4872e 100644
        m.key = { id: id, remoteJid: sender, participant: isPnUser(sender) ? sender : undefined, fromMe: true };
        for (const [key, value] of Object.entries(m)) {
          if (!value || (isArray(value) && value.length) === 0) {
-@@ -2291,6 +2295,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -2291,6 +2297,7 @@ export class BaileysStartupService extends ChannelStartupService {
      message: T,
      options?: Options,
      isIntegration = false,
@@ -38,7 +53,7 @@ index 60e857f..fd4872e 100644
    ) {
      const isWA = (await this.whatsappNumber({ numbers: [number] }))?.shift();
  
-@@ -2392,6 +2397,8 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -2392,6 +2399,8 @@ export class BaileysStartupService extends ChannelStartupService {
            quoted,
            null,
            group?.ephemeralDuration,
@@ -47,7 +62,7 @@ index 60e857f..fd4872e 100644
            // group?.participants,
          );
        } else {
-@@ -2415,6 +2422,7 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -2415,6 +2424,7 @@ export class BaileysStartupService extends ChannelStartupService {
            null,
            undefined,
            contextInfo,
@@ -55,7 +70,7 @@ index 60e857f..fd4872e 100644
          );
        }
  
-@@ -3311,105 +3319,141 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3311,105 +3321,141 @@ export class BaileysStartupService extends ChannelStartupService {
    ]);
  
    public async buttonMessage(data: SendButtonsDto) {
@@ -259,7 +274,7 @@ index 60e857f..fd4872e 100644
    }
  
    public async locationMessage(data: SendLocationDto) {
-@@ -3434,18 +3478,30 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3434,18 +3480,113 @@ export class BaileysStartupService extends ChannelStartupService {
    }
  
    public async listMessage(data: SendListDto) {
@@ -286,7 +301,8 @@ index 60e857f..fd4872e 100644
 +
      return await this.sendMessageWithTyping(
        data.number,
--      {
++      message,
+       {
 -        listMessage: {
 -          title: data.title,
 -          description: data.description,
@@ -295,27 +311,107 @@ index 60e857f..fd4872e 100644
 -          sections: data.sections,
 -          listType: 2,
 -        },
--      },
++        delay: data?.delay,
++        presence: 'composing',
++        quoted: data?.quoted,
++        mentionsEveryOne: data?.mentionsEveryOne,
++        mentioned: data?.mentioned,
+       },
++      false,
++      [buildListBizNode()],
++    );
++  }
++
++  public async carouselMessage(data: SendCarouselDto) {
++    if (!data.cards?.length) {
++      throw new BadRequestException('At least one card is required');
++    }
++    if (data.cards.length > 10) {
++      throw new BadRequestException('Maximum of 10 cards allowed');
++    }
++
++    for (const card of data.cards) {
++      if (!card.buttons?.length) {
++        throw new BadRequestException('Each card must have at least one button');
++      }
++      if (card.buttons.length > 3) {
++        throw new BadRequestException('Maximum of 3 buttons per card');
++      }
++      if (card.buttons.some((btn) => btn.type === 'pix')) {
++        throw new BadRequestException('PIX buttons are not supported in carousel');
++      }
++    }
++
++    const buildCardButtons = (card: CarouselCard) =>
++      card.buttons.map((btn) => ({
++        name: this.mapType.get(btn.type),
++        buttonParamsJson: this.toJSONString(btn),
++      }));
++
++    // iOS: um cartão sem foto vira nativeFlowMessage direto (sem envelope de carrossel).
++    const isSingleNoImage = data.cards.length === 1 && !data.cards[0].imageUrl;
++
++    let interactiveMessage: proto.Message.IInteractiveMessage;
++
++    if (isSingleNoImage) {
++      const card = data.cards[0];
++      interactiveMessage = {
++        body: { text: card.body },
++        footer: card.footer ? { text: card.footer } : undefined,
++        nativeFlowMessage: {
++          buttons: buildCardButtons(card),
++          messageParamsJson: JSON.stringify({ from: 'api', templateId: v4() }),
++        },
++      };
++    } else {
++      const cards = await Promise.all(
++        data.cards.map(async (card) => {
++          let header: proto.Message.InteractiveMessage.IHeader | undefined;
++          if (card.imageUrl) {
++            const prepared = await this.prepareMediaMessage({ mediatype: 'image', media: card.imageUrl });
++            if (prepared?.message?.imageMessage) {
++              header = { hasMediaAttachment: true, imageMessage: prepared.message.imageMessage };
++            }
++          }
++          return {
++            header,
++            body: { text: card.body },
++            footer: card.footer ? { text: card.footer } : undefined,
++            nativeFlowMessage: { buttons: buildCardButtons(card) },
++          } as proto.Message.IInteractiveMessage;
++        }),
++      );
++
++      interactiveMessage = {
++        body: { text: data.body },
++        carouselMessage: { cards, messageVersion: 1 },
++      };
++    }
++
++    const message: proto.IMessage = { interactiveMessage };
++
++    return await this.sendMessageWithTyping(
++      data.number,
 +      message,
        {
          delay: data?.delay,
          presence: 'composing',
-@@ -3453,6 +3509,8 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -3453,6 +3594,8 @@ export class BaileysStartupService extends ChannelStartupService {
          mentionsEveryOne: data?.mentionsEveryOne,
          mentioned: data?.mentioned,
        },
 +      false,
-+      [buildListBizNode()],
++      [buildInteractiveBizNode()],
      );
    }
  
-@@ -5120,3 +5178,86 @@ export class BaileysStartupService extends ChannelStartupService {
+@@ -5120,3 +5263,86 @@ export class BaileysStartupService extends ChannelStartupService {
      };
    }
  }
 +
 +
-+/* ---- backport Evolution 2.4: native flow interativo + nó biz (botões e listas) ---- */
++/* ---- backport Evolution 2.4: native flow interativo + nó biz (botões, listas e carrossel) ---- */
 +function buildInteractiveBizNode(): any {
 +  return {
 +    tag: 'biz',
@@ -396,3 +492,154 @@ index 60e857f..fd4872e 100644
 +      throw new Error('Unsupported button type');
 +  }
 +}
+diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+index ba9ecf5..e3eee46 100644
+--- a/src/api/dto/sendMessage.dto.ts
++++ b/src/api/dto/sendMessage.dto.ts
+@@ -144,6 +144,19 @@ export class SendListDto extends Metadata {
+   sections: Section[];
+ }
+ 
++export class CarouselCard {
++  title?: string;
++  body: string;
++  footer?: string;
++  imageUrl?: string;
++  buttons: Button[];
++}
++
++export class SendCarouselDto extends Metadata {
++  body: string;
++  cards: CarouselCard[];
++}
++
+ export class ContactMessage {
+   fullName: string;
+   wuid: string;
+diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
+index 64aa1c8..8414c67 100644
+--- a/src/api/controllers/sendMessage.controller.ts
++++ b/src/api/controllers/sendMessage.controller.ts
+@@ -2,6 +2,7 @@ import { InstanceDto } from '@api/dto/instance.dto';
+ import {
+   SendAudioDto,
+   SendButtonsDto,
++  SendCarouselDto,
+   SendContactDto,
+   SendListDto,
+   SendLocationDto,
+@@ -86,6 +87,10 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].listMessage(data);
+   }
+ 
++  public async sendCarousel({ instanceName }: InstanceDto, data: SendCarouselDto) {
++    return await this.waMonitor.waInstances[instanceName].carouselMessage(data);
++  }
++
+   public async sendContact({ instanceName }: InstanceDto, data: SendContactDto) {
+     return await this.waMonitor.waInstances[instanceName].contactMessage(data);
+   }
+diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+index cd073db..5187648 100644
+--- a/src/api/routes/sendMessage.router.ts
++++ b/src/api/routes/sendMessage.router.ts
+@@ -2,6 +2,7 @@ import { RouterBroker } from '@api/abstract/abstract.router';
+ import {
+   SendAudioDto,
+   SendButtonsDto,
++  SendCarouselDto,
+   SendContactDto,
+   SendListDto,
+   SendLocationDto,
+@@ -18,6 +19,7 @@ import { sendMessageController } from '@api/server.module';
+ import {
+   audioMessageSchema,
+   buttonsMessageSchema,
++  carouselMessageSchema,
+   contactMessageSchema,
+   listMessageSchema,
+   locationMessageSchema,
+@@ -180,6 +182,16 @@ export class MessageRouter extends RouterBroker {
+           execute: (instance, data) => sendMessageController.sendButtons(instance, data),
+         });
+ 
++        return res.status(HttpStatus.CREATED).json(response);
++      })
++      .post(this.routerPath('sendCarousel'), ...guards, async (req, res) => {
++        const response = await this.dataValidate<SendCarouselDto>({
++          request: req,
++          schema: carouselMessageSchema,
++          ClassRef: SendCarouselDto,
++          execute: (instance, data) => sendMessageController.sendCarousel(instance, data),
++        });
++
+         return res.status(HttpStatus.CREATED).json(response);
+       });
+   }
+diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+index d514c61..489a8a2 100644
+--- a/src/validate/message.schema.ts
++++ b/src/validate/message.schema.ts
+@@ -447,3 +447,62 @@ export const buttonsMessageSchema: JSONSchema7 = {
+   },
+   required: ['number'],
+ };
++
++export const carouselMessageSchema: JSONSchema7 = {
++  $id: v4(),
++  type: 'object',
++  properties: {
++    number: { ...numberDefinition },
++    body: { type: 'string', minLength: 1 },
++    cards: {
++      type: 'array',
++      minItems: 1,
++      maxItems: 10,
++      items: {
++        type: 'object',
++        properties: {
++          title: { type: 'string' },
++          body: { type: 'string', minLength: 1 },
++          footer: { type: 'string' },
++          imageUrl: { type: 'string' },
++          buttons: {
++            type: 'array',
++            minItems: 1,
++            maxItems: 3,
++            items: {
++              type: 'object',
++              properties: {
++                type: { type: 'string', enum: ['reply', 'copy', 'url', 'call'] },
++                displayText: { type: 'string' },
++                id: { type: 'string' },
++                url: { type: 'string' },
++                copyCode: { type: 'string' },
++                phoneNumber: { type: 'string' },
++              },
++              required: ['type'],
++              ...isNotEmpty('id', 'url', 'phoneNumber'),
++            },
++          },
++        },
++        required: ['body', 'buttons'],
++      },
++    },
++    delay: {
++      type: 'integer',
++      description: 'Enter a value in milliseconds',
++    },
++    quoted: { ...quotedOptionsSchema },
++    everyOne: { type: 'boolean', enum: [true, false] },
++    mentioned: {
++      type: 'array',
++      minItems: 1,
++      uniqueItems: true,
++      items: {
++        type: 'string',
++        pattern: '^\\d+',
++        description: '"mentioned" must be an array of numeric strings',
++      },
++    },
++  },
++  required: ['number', 'body', 'cards'],
++};
